@@ -69,6 +69,8 @@ textarea{width:100%;min-height:260px;border:1px solid var(--line);border-radius:
 .row button{min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--pine);background:var(--pine);color:#f7f0dc;cursor:pointer}
 .row button.alt{background:transparent;color:var(--ink);border-color:var(--line)}
 .note{font-size:14px;color:var(--mute)}
+article.oculta{display:none}body.editing article.oculta{display:block;opacity:.55}
+.chk{display:flex;gap:8px;align-items:center;min-height:44px;font-size:15px}.chk input{width:22px;height:22px}
 </style>
 <main>
   <nav class="idx" id="indice" aria-label="Canciones"></nav>
@@ -97,6 +99,7 @@ footer{text-align:center;color:var(--mute);font-size:14px;padding:20px 16px 40px
   <p>Letras de muestra en este prototipo. Las letras finales las captura el grupo organizador desde una fuente con permiso; la liga «Fuente» de cada canción lleva a la página de LaCuerda.net.</p>
 </footer>
 
+<script src="acomodo.js"></script>
 <script src="datos.js"></script>
 <script>
 {
@@ -110,16 +113,21 @@ $("cuando").textContent=E.fecha+" · "+E.hora;
 $("pie").textContent=E.grupo+" · "+E.titulo+" · versión "+D.version;
 
 const locales=get("cn_letras")||{};
+const ocultas=get("cn_ocultas")||{};
+const esOculta=c=>(c.id in ocultas)?ocultas[c.id]:!!c.oculta;
 function bloques(t){return t.trim().split(/\n\s*\n/).map(b=>{const l=b.split("\n");let h="";if(l[0].startsWith("# "))h=l.shift().slice(2);return `<div class="blk">${h?`<h3>${esc(h)}</h3>`:""}<p>${esc(l.join("\n"))}</p></div>`}).join("")}
 function pinta(){
-  $("indice").innerHTML=D.canciones.map(c=>`<a href="#${c.id}"><b>${c.n}</b><span>${esc(c.titulo)}</span></a>`).join("");
-  $("canciones").innerHTML=D.canciones.map(c=>{const t=locales[c.id]??c.letra;const loc=c.id in locales;
-    return `<article class="song" id="${c.id}"><h2>${c.n}. ${esc(c.titulo)}</h2>
+  let k=0;const num={};D.canciones.forEach(c=>{if(!esOculta(c))num[c.id]=++k});
+  $("indice").innerHTML=D.canciones.filter(c=>!esOculta(c)).map(c=>`<a href="#${c.id}"><b>${num[c.id]}</b><span>${esc(c.titulo)}</span></a>`).join("");
+  $("canciones").innerHTML=D.canciones.map(c=>{const t=locales[c.id]??c.letra;const loc=c.id in locales;const oc=esOculta(c);
+    return `<article class="song${oc?" oculta":""}" id="${c.id}"><h2>${oc?"(oculta) ":num[c.id]+". "}${esc(c.titulo)}</h2>
     <div class="by">${esc(c.interprete)}${c.muestra&&!loc?'<span class="tag">texto de muestra</span>':""}${loc?'<span class="tag">editado en este teléfono</span>':""}</div>
     <div class="letra">${bloques(t)}</div>
     <div class="ed"><label class="note" for="ta-${c.id}">Pega la letra (una línea vacía entre bloques; «# Coro» pone el nombre del bloque):</label>
       <textarea id="ta-${c.id}">${esc(t)}</textarea>
-      <div class="row"><button data-g="${c.id}">Guardar en este teléfono</button><button class="alt" data-r="${c.id}">Volver al original</button></div></div>
+      <div class="row"><button class="alt" data-a="${c.id}">Acomodar automáticamente</button><button data-g="${c.id}">Guardar en este teléfono</button><button class="alt" data-r="${c.id}">Volver al original</button></div>
+      <p class="note" id="rep-${c.id}" role="status"></p>
+      <label class="chk"><input type="checkbox" data-o="${c.id}"${oc?" checked":""}> Quitar esta canción del cancionero (no se muestra ni se imprime)</label></div>
     ${c.fuente?`<div class="src">Fuente: <a href="${esc(c.fuente)}" target="_blank" rel="noopener">LaCuerda.net · ${esc(c.titulo)}</a></div>`:""}</article>`}).join("")+
     `<div class="ed song"><h3>Publicar cambios para todas</h3><p class="note">Lo que guardas aquí solo se ve en este teléfono. Para que todas lo vean con el mismo QR: copia el archivo completo y pégalo en lugar de <b>datos.js</b> en GitHub (lápiz ✎ › pegar › Commit). En 1–2 minutos se actualizan la página y los PDF.</p><div class="row"><button id="copiar">Copiar datos.js completo</button></div><textarea id="salida" readonly style="min-height:120px;display:none" aria-label="datos.js generado"></textarea><p class="note" id="copiado" role="status"></p></div>`;
 }
@@ -128,8 +136,11 @@ document.addEventListener("click",e=>{
   const g=e.target.dataset.g,r=e.target.dataset.r;
   if(g){locales[g]=$("ta-"+g).value;put("cn_letras",locales);pinta();location.hash=g}
   if(r){delete locales[r];put("cn_letras",locales);pinta();location.hash=r}
+  const a=e.target.dataset.a;
+  if(a){const ta=$("ta-"+a);const res=Acomodo.acomodar(ta.value,(D.canciones.find(c=>c.id===a)||{}).titulo);const R=res.reporte;ta.value=res.texto;
+    $("rep-"+a).textContent=R.modo==="formato"?`Texto ya acomodado detectado (trae «Orden» y secciones): solo se convirtió el formato, sin quitar nada. ${R.lineasEntrada} → ${R.lineasSalida} líneas${R.lineasSalida>34?" · REVISA: más de 34 líneas (se achica la letra o pasa a 2 columnas)":""}. Revisa el cuadro y pulsa «Guardar en este teléfono».`:`Acomodado: ${R.lineasEntrada} → ${R.lineasSalida} líneas · bloques repetidos quitados: ${R.bloquesRepetidosQuitados} · líneas iguales juntadas: ${R.lineasJuntadas} · ecos: ${R.ecos} · vocalizaciones: ${R.vocalizaciones}${R.lineasSalida>34?" · REVISA: más de 34 líneas":""}. Revisa el cuadro y pulsa «Guardar en este teléfono».`}
   if(e.target.id==="copiar"){const N=JSON.parse(JSON.stringify(D));
-    N.canciones.forEach(c=>{if(c.id in locales){c.letra=locales[c.id];c.muestra=false}});
+    N.canciones.forEach(c=>{if(c.id in locales){c.letra=locales[c.id];c.muestra=false}if(esOculta(c))c.oculta=true;else delete c.oculta});
     N.versiculos.forEach(v=>{const s=selV[v.id];if(s&&s.k&&s.k!=="__otra")v.elegida=s.k;if(s&&s.k==="__otra"&&s.t){const n=s.n||"Otra";v.versiones[n]=s.t;v.elegida=n}});
     const out="// datos.js generado desde el modo Editar del cancionero ("+new Date().toLocaleString("es-MX")+")\nwindow.CANCIONERO = "+JSON.stringify(N,null,2)+";\n";
     const ta=$("salida");ta.value=out;ta.style.display="block";
@@ -146,6 +157,7 @@ function versiculos(){
       <div class="cust" style="${k==="__otra"?"display:block":""}"><input id="ct-${v.id}" placeholder="Texto del versículo" value="${esc(s.t||"")}"><input id="cn-${v.id}" placeholder="Nombre de la versión (p. ej. TLA)" value="${esc(s.n||"")}"><div class="row"><button data-cv="${v.id}">Usar este texto</button></div></div></div>`}).join("");
 }
 versiculos();
+document.addEventListener("change",e=>{const o=e.target.dataset.o;if(o){ocultas[o]=e.target.checked;put("cn_ocultas",ocultas);pinta();location.hash=o}});
 document.addEventListener("change",e=>{const id=e.target.dataset.v;if(!id)return;selV[id]={...(selV[id]||{}),k:e.target.value};put("cn_vers",selV);versiculos()});
 document.addEventListener("click",e=>{const id=e.target.dataset.cv;if(!id)return;selV[id]={k:"__otra",t:$("ct-"+id).value,n:$("cn-"+id).value};put("cn_vers",selV);versiculos()});
 
