@@ -63,7 +63,8 @@ def main():
     pdfs = sorted(imp.glob("*.pdf"))
     if len(pdfs) != 21:  # poka-yoke EVT-MIN-0005
         sys.exit(f"ERROR: se esperaban 21 PDF y hay {len(pdfs)}")
-    li = "".join(f'<li><a href="{p.name}">{p.name}</a></li>' for p in pdfs)
+    # target=_blank: en la app instalada el PDF abre en el navegador y la app no se queda atrapada en el visor (ECO-MIN-0019)
+    li = "".join(f'<li><a href="{p.name}" target="_blank" rel="noopener">{p.name}</a></li>' for p in pdfs)
     (imp / "index.html").write_text('<!DOCTYPE html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
         '<title>Impresos · Posada Navideña</title><body style="font:17px/1.6 system-ui;max-width:640px;margin:24px auto;padding:0 16px">'
         '<h1>Impresos</h1><p>Imprime a 100 %, doble cara volteando por el borde corto. Guía: <a href="../LEEME_impresion.md">LEEME_impresion.md</a></p>'
