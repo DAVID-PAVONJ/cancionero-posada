@@ -45,7 +45,7 @@ button:focus-visible,select:focus-visible,a:focus-visible,textarea:focus-visible
   <button id="menos" aria-label="Letra más chica">A−</button>
   <button id="mas" aria-label="Letra más grande">A+</button>
   <button id="noche" aria-pressed="false">Modo noche</button>
-  <button id="editar" aria-pressed="false">Editar</button>
+  <button id="editar" aria-pressed="false" hidden>Editar</button>
 </nav>
 
 <style>
@@ -74,9 +74,23 @@ article.oculta{display:none}body.editing article.oculta{display:block;opacity:.5
 .meta{display:grid;gap:8px;margin-bottom:12px;padding:12px;border:1px dashed var(--line);border-radius:10px}
 .meta label{display:grid;gap:4px;font-size:14px;color:var(--mute)}
 .meta input{min-height:44px;border:1px solid var(--line);border-radius:8px;padding:0 10px;background:var(--bg);color:var(--ink)}
-.row button:disabled{opacity:.4;cursor:default}.chk input{width:22px;height:22px}
+.row button:disabled{opacity:.4;cursor:default}
+body.sinmeta .song .meta{display:none}.chk input{width:22px;height:22px}
 </style>
 <main>
+  <section class="ed song" aria-labelledby="evt-t"><h2 id="evt-t" style="font-size:28px">Datos del evento</h2>
+    <div class="meta">
+      <label>Grupo<input id="ev-grupo" data-ev="grupo"></label>
+      <label>Nombre del evento<input id="ev-titulo" data-ev="titulo"></label>
+      <label>Lugar<input id="ev-lugar" data-ev="lugar"></label>
+      <label>Fecha<input id="ev-fecha" data-ev="fecha"></label>
+      <label>Hora<input id="ev-hora" data-ev="hora"></label>
+    </div>
+    <label class="chk"><input type="checkbox" id="vermeta"> Mostrar campos de título, intérprete y fuente en cada canción</label>
+    <h3 style="font-size:20px;margin:14px 0 6px">Impresos (PDF)</h3>
+    <label class="chk"><input type="checkbox" id="imp-mostrar"> Mostrar el enlace impreso debajo del QR</label>
+    <div class="meta"><label>Texto del enlace (vacío = dirección de la página)<input id="imp-texto" placeholder="david-pavonj.github.io/cancionero-posada/"></label></div>
+  </section>
   <nav class="idx" id="indice" aria-label="Canciones"></nav>
   <section id="canciones"></section>
 
@@ -100,7 +114,7 @@ footer{text-align:center;color:var(--mute);font-size:14px;padding:20px 16px 40px
 <footer>
   <p id="pie"></p>
   <p id="impresos" hidden><a href="impresos/">Descargar impresos en PDF (cuadernillo, separadores, trípticos)</a></p>
-  <p>Letras de muestra en este prototipo. Las letras finales las captura el grupo organizador desde una fuente con permiso; la liga «Fuente» de cada canción lleva a la página de LaCuerda.net.</p>
+  <p>Las letras pertenecen a sus autores. Uso para canto congregacional sin fines de lucro.</p>
 </footer>
 
 <script src="acomodo.js"></script>
@@ -114,10 +128,23 @@ const D=window.CANCIONERO, $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const get=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}};
 const put=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
-const E=D.evento;
-$("grupo").textContent=E.grupo;$("titulo").textContent=E.titulo;$("lugar").textContent=E.lugar;
-$("cuando").textContent=E.fecha+" · "+E.hora;
-$("pie").textContent=E.grupo+" · "+E.titulo+" · versión "+D.version;
+const evLoc=get("cn_evento")||{};               // datos del evento editados en este teléfono
+const EV=()=>({...D.evento,...evLoc});
+function pintaEvento(){const E=EV();
+  $("grupo").textContent=E.grupo;$("titulo").textContent=E.titulo;$("lugar").textContent=E.lugar;
+  $("cuando").textContent=[E.fecha,E.hora].filter(Boolean).join(" · ");
+  $("pie").textContent=E.grupo+" · "+E.titulo+" · versión "+D.version;
+  for(const k of ["grupo","titulo","lugar","fecha","hora"]){const i=$("ev-"+k);if(i&&document.activeElement!==i)i.value=E[k]||""}}
+pintaEvento();
+// Opciones de impresos: solo se escriben en datos.js si se cambian aquí (si no, manda impresos.json del repo)
+const impLoc=get("cn_impresos");
+{const base={mostrarEnlaceQR:true,textoEnlaceQR:"",...(D.impresos||{}),...(impLoc||{})};
+  const cb=$("imp-mostrar"),tx=$("imp-texto");cb.checked=base.mostrarEnlaceQR!==false;tx.value=base.textoEnlaceQR||"";
+  const guarda=()=>{const v={mostrarEnlaceQR:cb.checked,textoEnlaceQR:tx.value.trim()};put("cn_impresos",v);window._impLoc=v};
+  window._impLoc=impLoc;cb.addEventListener("change",guarda);tx.addEventListener("change",guarda)}
+document.addEventListener("change",e=>{const k=e.target.dataset.ev;if(!k)return;evLoc[k]=e.target.value.trim();put("cn_evento",evLoc);pintaEvento()});
+{const vm=$("vermeta");const on=get("cn_vermeta")!==false;vm.checked=on;document.body.classList.toggle("sinmeta",!on);
+  vm.addEventListener("change",()=>{document.body.classList.toggle("sinmeta",!vm.checked);put("cn_vermeta",vm.checked)})}
 
 const locales=get("cn_letras")||{};
 const ocultas=get("cn_ocultas")||{};
@@ -158,6 +185,8 @@ document.addEventListener("click",e=>{
   if(a){const ta=$("ta-"+a);const res=Acomodo.acomodar(ta.value,(D.canciones.find(c=>c.id===a)||{}).titulo);const R=res.reporte;ta.value=res.texto;
     $("rep-"+a).textContent=R.modo==="formato"?`Texto ya acomodado detectado (trae «Orden» y secciones): solo se convirtió el formato, sin quitar nada. ${R.lineasEntrada} → ${R.lineasSalida} líneas${R.lineasSalida>34?" · REVISA: más de 34 líneas (se achica la letra o pasa a 2 columnas)":""}. Revisa el cuadro y pulsa «Guardar en este teléfono».`:`Acomodado: ${R.lineasEntrada} → ${R.lineasSalida} líneas · bloques repetidos quitados: ${R.bloquesRepetidosQuitados} · líneas iguales juntadas: ${R.lineasJuntadas} · ecos: ${R.ecos} · vocalizaciones: ${R.vocalizaciones}${R.lineasSalida>34?" · REVISA: más de 34 líneas":""}. Revisa el cuadro y pulsa «Guardar en este teléfono».`}
   if(e.target.id==="copiar"){const N=JSON.parse(JSON.stringify(D));
+    N.evento={...N.evento,...evLoc};
+    if(window._impLoc)N.impresos={...(N.impresos||{}),...window._impLoc};
     N.canciones.forEach(c=>{if(c.id in locales){c.letra=locales[c.id];c.muestra=false}if(esOculta(c))c.oculta=true;else delete c.oculta;
       if(meta[c.id])Object.assign(c,meta[c.id])});
     const ord=lista().map(c=>c.id);N.canciones.sort((a,b)=>ord.indexOf(a.id)-ord.indexOf(b.id));
@@ -190,7 +219,15 @@ let fs=get("cn_fs")||20;const setfs=()=>{document.documentElement.style.setPrope
 $("mas").onclick=()=>{fs=Math.min(34,fs+2);setfs()};$("menos").onclick=()=>{fs=Math.max(14,fs-2);setfs()};
 const tog=(id,cls,key)=>{const b=$(id);const on=get(key)===true;document.body.classList.toggle(cls,on);b.setAttribute("aria-pressed",on);
   b.onclick=()=>{const v=!document.body.classList.contains(cls);document.body.classList.toggle(cls,v);b.setAttribute("aria-pressed",v);put(key,v)}};
-tog("noche","noche","cn_noche");tog("editar","editing","cn_edit");
+tog("noche","noche","cn_noche");
+// Modo administración (ECO-MIN-0020): en la página pública (github.io) el botón Editar no aparece.
+// Se activa en un teléfono abriendo la dirección con #editar (queda recordado); #publico lo quita.
+{const pub=location.hostname.endsWith("github.io");
+  if(location.hash==="#editar")put("cn_admin",true);
+  if(location.hash==="#publico"){try{localStorage.removeItem("cn_admin");localStorage.removeItem("cn_edit")}catch(e){}}
+  const admin=!pub||get("cn_admin")===true;
+  if(admin){$("editar").hidden=false;tog("editar","editing","cn_edit")}else{document.body.classList.remove("editing")}
+  if(location.hash==="#editar"||location.hash==="#publico")history.replaceState(null,"",location.pathname)}
 if(location.hostname.endsWith("github.io"))$("impresos").hidden=false;
 try{if("serviceWorker" in navigator&&location.protocol==="https:"&&!location.hostname.endsWith("claude.ai"))navigator.serviceWorker.register("sw.js").catch(()=>{})}catch(e){}
 }
