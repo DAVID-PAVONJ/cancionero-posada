@@ -12,6 +12,14 @@ assert 1 <= len(CANC) <= 4, f"Se esperan de 1 a 4 canciones visibles y hay {len(
 for _k, _c in enumerate(CANC):
     _c["n"] = _k + 1
 MUESTRA = [c["titulo"] for c in CANC if c.get("muestra")]
+# Opciones de impresos (ECO-MIN-0018): impresos.json en la raíz del repo; datos.js > "impresos" tiene prioridad.
+_OPC = {}
+_pj = ROOT.parent / "impresos.json"
+if _pj.exists():
+    _OPC.update(json.loads(_pj.read_text(encoding="utf-8")))
+_OPC.update(D.get("impresos") or {})
+MOSTRAR_ENLACE = bool(_OPC.get("mostrarEnlaceQR", True))
+TEXTO_ENLACE = str(_OPC.get("textoEnlaceQR") or "").strip()
 # URL del QR: SITE_URL (lo pone GitHub Actions con la dirección de GitHub Pages) o datos.js > urlPublica
 URL = (os.environ.get("SITE_URL") or D.get("urlPublica") or "").strip()
 _q = qrcode.QRCode(error_correction=qrcode.constants.ERROR_CORRECT_Q, border=2); _q.add_data(URL); _q.make(fit=True)
@@ -207,8 +215,9 @@ def verse(vv, v, cls="vs"):
             f'<span>({esc(k)} · {esc(D["nombresVersion"].get(k, k))})</span></div></div>')
 
 def qrbox(size_in, v, caption=True):
-    """Solo el QR y, debajo, el enlace impreso."""
-    return f'<div class="qr" style="width:{size_in}in;border-color:{v["acc"]}">{QR}</div><div class="qrcap">{esc(URL.replace("https://", ""))}</div>'
+    """El QR y, si la opción está activa, el enlace impreso debajo (texto editable)."""
+    cap = f'<div class="qrcap">{esc(TEXTO_ENLACE or URL.replace("https://", ""))}</div>' if MOSTRAR_ENLACE else ""
+    return f'<div class="qr" style="width:{size_in}in;border-color:{v["acc"]}">{QR}</div>{cap}'
 
 CSS_BASE = FONTS + """
 @page{margin:0}
