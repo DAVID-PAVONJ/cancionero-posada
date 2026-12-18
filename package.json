@@ -1,0 +1,2 @@
+{"name":"cancionero-posada","private":true,"version":"0.2.0","description":"Fuentes tipográficas para el generador de impresos",
+ "dependencies":{"@fontsource/great-vibes":"5.2.8","@fontsource/cormorant-garamond":"5.2.10","@fontsource/source-sans-3":"5.2.9"}}
