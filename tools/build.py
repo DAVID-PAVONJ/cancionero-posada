@@ -180,12 +180,18 @@ def art(v, w, h, kind="cover", seed=1):
     return f'<svg viewBox="0 0 {w} {h}" width="100%" height="100%" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">{"".join(g)}</svg>'
 
 # ---------- texto ----------
+import re as _re
+_ENC = _re.compile(r"^(orden|secuencia|coro|estrofa|verso|pre-?coro|puente|final|intro|outro|estribillo|interludio)\b[^\n]{0,24}$", _re.I)
+
+
 def bloques(t):
     out = []
     for b in t.strip().split("\n\n"):
         l = b.split("\n"); h = ""
         if l[0].startswith("# "):
             h = l.pop(0)[2:]
+        elif len(l) > 1 and _ENC.match(l[0].strip()):  # encabezado escrito sin "# " (ECO-MIN-0017)
+            h = l.pop(0).strip()
         out.append(f'<div class="blk">{f"<h4>{esc(h)}</h4>" if h else ""}<p>{"<br>".join(esc(x) for x in l)}</p></div>')
     return "".join(out)
 
@@ -228,12 +234,15 @@ h1,h2,h3{font-family:CG,serif;margin:0;line-height:1.02}
 """
 
 FIT_JS = """<script>
-document.fonts.ready.then(()=>{document.querySelectorAll('.fit').forEach(el=>{let fs=parseFloat(el.dataset.max||12.5);const min=parseFloat(el.dataset.min||9);
-el.style.fontSize=fs+'pt';el.style.columnCount=1;
-while(el.scrollHeight>el.clientHeight+1&&fs>min){fs-=0.25;el.style.fontSize=fs+'pt'}
-if(el.scrollHeight>el.clientHeight+1){el.style.columnCount=2;fs=parseFloat(el.dataset.max||12.5);el.style.fontSize=fs+'pt';
-while(el.scrollHeight>el.clientHeight+1&&fs>min){fs-=0.25;el.style.fontSize=fs+'pt'}}
-if(el.scrollHeight>el.clientHeight+1)el.classList.add('overflow');el.dataset.final=fs});document.body.dataset.ready=1});
+// Ajuste de letra (EVT-MIN-0008): sin multicolumna en modo 1 columna, y se mide alto Y ancho
+// (en multicolumna lo que no cabe se va a columnas ocultas a la derecha, no hacia abajo).
+const sobra=el=>el.scrollHeight>el.clientHeight+1||el.scrollWidth>el.clientWidth+1;
+document.fonts.ready.then(()=>{document.querySelectorAll('.fit').forEach(el=>{const max=parseFloat(el.dataset.max||12.5),min=parseFloat(el.dataset.min||9);
+let fs=max;el.style.columnCount='';el.style.fontSize=fs+'pt';
+while(sobra(el)&&fs>min){fs-=0.25;el.style.fontSize=fs+'pt'}
+if(sobra(el)){el.style.columnCount=2;el.style.columnFill='auto';fs=max;el.style.fontSize=fs+'pt';
+while(sobra(el)&&fs>min){fs-=0.25;el.style.fontSize=fs+'pt'}}
+if(sobra(el))el.classList.add('overflow');el.dataset.final=fs;el.dataset.cols=el.style.columnCount||1});document.body.dataset.ready=1});
 </script>"""
 
 def doc(title, css, body):
